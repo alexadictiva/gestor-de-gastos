@@ -1,13 +1,13 @@
 import { Router } from 'express'
-import { prisma } from '../lib/prisma'
+import { prisma } from '../lib/prisma.js'
 import {
   normalizeFinancialAccountType,
   type FinancialAccountType,
-} from '../lib/financial-account-fields'
+} from '../lib/financial-account-fields.js'
 import {
   authMiddleware,
   type AuthRequest,
-} from '../middlewares/auth.middleware'
+} from '../middlewares/auth.middleware.js'
 
 const router = Router()
 

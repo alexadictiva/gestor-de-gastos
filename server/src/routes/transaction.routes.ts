@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { prisma } from '../lib/prisma'
+import { prisma } from '../lib/prisma.js'
 import {
   normalizePaymentMethod,
   normalizeReimbursementStatus,
@@ -7,11 +7,11 @@ import {
   type PaymentMethod,
   type ReimbursementStatus,
   type TransactionType,
-} from '../lib/transaction-fields'
+} from '../lib/transaction-fields.js'
 import {
   authMiddleware,
   type AuthRequest,
-} from '../middlewares/auth.middleware'
+} from '../middlewares/auth.middleware.js'
 
 const router = Router()
 const GENERATED_CREDIT_CARD_STATEMENT_SOURCE = 'credit_card_statement'

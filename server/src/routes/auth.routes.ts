@@ -1,12 +1,12 @@
 import { Router } from 'express'
 import { randomInt } from 'node:crypto'
 import bcrypt from 'bcryptjs'
-import { prisma } from '../lib/prisma'
+import { prisma } from '../lib/prisma.js'
 import jwt from 'jsonwebtoken'
 import type { SignOptions } from 'jsonwebtoken'
-import { authMiddleware, type AuthRequest } from '../middlewares/auth.middleware'
-import { sendPasswordRecoveryEmail } from '../lib/mailer'
-import { getTelegramIntegrationStatus } from '../lib/telegram'
+import { authMiddleware, type AuthRequest } from '../middlewares/auth.middleware.js'
+import { sendPasswordRecoveryEmail } from '../lib/mailer.js'
+import { getTelegramIntegrationStatus } from '../lib/telegram.js'
 
 const router = Router()
 const authUserSelect = {

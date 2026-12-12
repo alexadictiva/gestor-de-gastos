@@ -1,11 +1,11 @@
-import { prisma } from './prisma'
+import { prisma } from './prisma.js'
 import {
   normalizePaymentMethod,
   normalizeReimbursementStatus,
   type PaymentMethod,
   type ReimbursementStatus,
   type TransactionType,
-} from './transaction-fields'
+} from './transaction-fields.js'
 
 type TelegramTransactionType = TransactionType
 
@@ -920,6 +920,14 @@ async function processTelegramUpdate(update: TelegramUpdate) {
   await handleTransactionMessage(chatId, text)
 }
 
+export async function handleTelegramWebhookUpdate(update: unknown) {
+  if (!update || typeof update !== 'object') {
+    return
+  }
+
+  await processTelegramUpdate(update as TelegramUpdate)
+}
+
 function delay(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
@@ -941,6 +949,15 @@ export async function startTelegramPolling() {
       const response = await fetch(
         `${getTelegramApiUrl('getUpdates')}?timeout=20&offset=${offset}`
       )
+
+      if (response.status === 409) {
+        console.warn(
+          'Telegram polling detenido: el bot tiene un webhook activo (produccion). ' +
+            'Usa TELEGRAM_POLLING=false en local o borra el webhook para probar el bot aqui.'
+        )
+        pollingStarted = false
+        return
+      }
 
       if (!response.ok) {
         throw new Error(`Telegram API respondio ${response.status}`)

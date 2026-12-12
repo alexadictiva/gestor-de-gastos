@@ -1,9 +1,9 @@
 import { Router } from 'express'
-import { prisma } from '../lib/prisma'
+import { prisma } from '../lib/prisma.js'
 import {
   authMiddleware,
   type AuthRequest,
-} from '../middlewares/auth.middleware'
+} from '../middlewares/auth.middleware.js'
 
 const router = Router()
 const ALLOWED_CATEGORY_TYPES = ['income', 'expense', 'investments'] as const

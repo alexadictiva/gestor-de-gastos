@@ -1,6 +1,9 @@
 generator client {
   provider = "prisma-client"
   output   = "../generated/prisma"
+  // Imports con extension .js para que Node (Vercel) resuelva los modulos ESM
+  moduleFormat        = "esm"
+  importFileExtension = "js"
 }
 
 datasource db {

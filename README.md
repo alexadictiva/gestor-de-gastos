@@ -48,7 +48,7 @@ Hoy la app permite:
 
 ### Base de datos
 
-- Supabase Postgres
+- PostgreSQL en Neon (creada desde Vercel)
 - Prisma configurado con `prisma.config.ts`
 - adapter `@prisma/adapter-pg`
 - cliente generado en `server/generated/prisma`
@@ -57,7 +57,7 @@ Hoy la app permite:
 
 - frontend y backend viven en el mismo repo, pero se ejecutan por separado
 - el token JWT se guarda en `localStorage`
-- el backend usa autenticacion propia; Supabase se usa como base de datos, no como Auth
+- el backend usa autenticacion propia (JWT); Neon se usa solo como base de datos Postgres
 - `Transaction.category` sigue siendo un `string`; todavia no existe `categoryId`
 - la carpeta `server/.env` debe permanecer fuera de Git
 - el frontend consume el backend mediante `VITE_API_URL` y cae a `http://localhost:4000/api` solo en desarrollo local
@@ -205,7 +205,7 @@ Logica importante:
 
 ### 9. Telegram
 
-Integracion implementada por polling desde `server/src/lib/telegram.ts`.
+Integracion en `server/src/lib/telegram.ts`. En produccion (Vercel) funciona por webhook en `POST /api/telegram/webhook`; en local usa polling.
 
 Capacidades:
 
@@ -426,59 +426,23 @@ npm install
 
 Usa `server/.env.example` como base:
 
-```env
-DATABASE_URL="postgresql://prisma.[PROJECT-REF]:[YOUR-PASSWORD]@[DB-REGION].pooler.supabase.com:5432/postgres"
-JWT_SECRET="cambia-esto-por-un-secreto-seguro"
-JWT_EXPIRES_IN="7d"
-PORT="4000"
-CORS_ORIGIN="http://localhost:5173"
-
-SMTP_HOST=""
-SMTP_PORT="587"
-SMTP_SECURE="false"
-SMTP_USER=""
-SMTP_PASS=""
-SMTP_FROM=""
-
-TELEGRAM_BOT_TOKEN=""
-TELEGRAM_BOT_USERNAME=""
-```
+Copia `server/.env.example` a `server/.env` y completa al menos `DATABASE_URL`, `DATABASE_URL_UNPOOLED` y `JWT_SECRET`.
+Los valores de Neon se copian desde Vercel > Storage > tu base > `.env.local`.
 
 Notas:
 
-- para este proyecto ahora se recomienda usar Supabase en modo server-based con el pooler de sesion en puerto `5432`
 - si no completas SMTP, la recuperacion de contrasena funciona en modo consola
 - si no completas Telegram, la app igual funciona pero sin bot
+- si el bot ya tiene webhook en produccion, pon `TELEGRAM_POLLING="false"` en local
 - no subas `server/.env` al repositorio
 
-### 3. Preparar Supabase para Prisma
+### 3. Crear las tablas
 
 ```bash
 cd server
 npm run prisma:generate
 npm run prisma:deploy
 ```
-
-Antes del primer deploy, en Supabase conviene crear un usuario propio para Prisma desde el SQL Editor:
-
-```sql
-create user "prisma" with password 'custom_password' bypassrls createdb;
-grant "prisma" to "postgres";
-grant usage on schema public to prisma;
-grant create on schema public to prisma;
-grant all on all tables in schema public to prisma;
-grant all on all routines in schema public to prisma;
-grant all on all sequences in schema public to prisma;
-alter default privileges for role postgres in schema public grant all on tables to prisma;
-alter default privileges for role postgres in schema public grant all on routines to prisma;
-alter default privileges for role postgres in schema public grant all on sequences to prisma;
-```
-
-Notas:
-
-- en Supabase, abre `Connect` y copia el connection string de **Supavisor Session mode** que termina en `5432`
-- cambia el usuario `postgres.[PROJECT-REF]` por `prisma.[PROJECT-REF]`
-- usa la contrasena del usuario `prisma` que acabas de crear
 
 ### 4. Crear `.env` en la raiz para el frontend
 
@@ -490,7 +454,7 @@ VITE_API_URL=http://localhost:4000
 
 Notas:
 
-- puedes usar solo el dominio base, por ejemplo `https://tu-backend.onrender.com`
+- puedes usar solo el dominio base, por ejemplo `https://tu-api.vercel.app`
 - el frontend le agrega `/api` automaticamente si hace falta
 
 ### 5. Ejecutar backend
@@ -522,77 +486,47 @@ http://localhost:5173
 
 ## Despliegue
 
-El repo ya queda preparado para desplegar con:
+Todo vive en Vercel, en dos proyectos que apuntan al mismo repositorio:
 
-- frontend en Vercel
-- backend en Render
-- base de datos en Supabase
+- **frontend**: proyecto con raiz `/` (Vite)
+- **API**: proyecto con raiz `server` (Express, se detecta solo)
+- **base de datos**: Postgres en Neon, conectada al proyecto de la API desde Vercel > Storage
 
-### Flujo recomendado: Supabase + Render + Vercel
+### 1. Crear el proyecto de la API
 
-Se incluyo `render.yaml` en la raiz para crear solo el backend `control-gastos-api` en Render.
+1. En Vercel: `Add New` > `Project` > importa el mismo repo.
+2. En `Root Directory` elige `server`. El framework debe salir como `Express`.
+3. Antes de desplegar, agrega las variables: `JWT_SECRET`, `JWT_EXPIRES_IN=7d`, `CORS_ORIGIN` (URL del frontend), `SMTP_*` y `TELEGRAM_*` si los usas.
+4. Despliega (fallara la primera vez si todavia no hay base de datos, es normal).
 
-Variables importantes del backend en Render:
+### 2. Crear la base de datos
 
-- `DATABASE_URL` apuntando al pooler de sesion de Supabase
-- `JWT_SECRET` generado automaticamente
-- `JWT_EXPIRES_IN=7d`
-- `CORS_ORIGIN` con tu dominio de Vercel
-- `SMTP_*` y `TELEGRAM_*` quedan como `sync: false` para que cargues tus secretos desde el panel
+1. En el proyecto de la API: `Storage` > `Create Database` > `Neon` (plan Free).
+2. Conectala a los entornos Production, Preview y Development. Vercel agrega `DATABASE_URL` y `DATABASE_URL_UNPOOLED` solas.
+3. `Deployments` > `Redeploy`. El script `vercel-build` corre `prisma migrate deploy` y crea las tablas.
+4. Prueba `https://tu-api.vercel.app/api/health`.
 
-Pasos:
+### 3. Apuntar el frontend a la API
 
-```bash
-git push origin tu-rama
+En el proyecto del frontend: `Settings` > `Environment Variables` > `VITE_API_URL=https://tu-api.vercel.app` y vuelve a desplegar.
+
+### 4. Bot de Telegram (webhook)
+
+1. En la API define `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` y `TELEGRAM_WEBHOOK_SECRET` (una clave inventada, solo letras, numeros, `_` y `-`).
+2. Registra el webhook abriendo en el navegador:
+
+```txt
+https://api.telegram.org/bot<TOKEN>/setWebhook?url=https://tu-api.vercel.app/api/telegram/webhook&secret_token=<TELEGRAM_WEBHOOK_SECRET>
 ```
 
-#### 1. Configurar Supabase
-
-1. Crea o usa tu proyecto en Supabase.
-2. En `SQL Editor`, crea el usuario `prisma`.
-3. En `Connect`, copia el string de **Supavisor Session mode** con puerto `5432`.
-4. Guarda ese valor para `DATABASE_URL`.
-
-#### 2. Publicar backend en Render
-
-1. Crear un Blueprint apuntando al repo.
-2. Revisar que tome `render.yaml`.
-3. Completar estas variables en `control-gastos-api`:
-   `DATABASE_URL`, `CORS_ORIGIN`, `SMTP_*`, `TELEGRAM_*`.
-4. Desplegar el servicio.
-5. Copiar la URL publica del backend, por ejemplo `https://control-gastos-api.onrender.com`.
-
-#### 3. Publicar frontend en Vercel
-
-Se incluyo `vercel.json` para resolver el enrutado SPA con React Router.
-
-1. despliega el backend primero
-2. crea la variable `VITE_API_URL` en Vercel con la URL publica del backend
-3. vuelve a desplegar el frontend
-
-Ejemplo:
-
-```env
-VITE_API_URL=https://control-gastos-api.onrender.com
-```
-
-#### 4. Ajustar CORS en Render
-
-Una vez que Vercel te de la URL final del frontend, configura en Render:
-
-```env
-CORS_ORIGIN=https://tu-app.vercel.app
-```
-
-Si luego agregas un dominio personalizado, reemplaza ese valor por tu dominio final.
+3. Para volver a probar el bot en local, borra el webhook con `https://api.telegram.org/bot<TOKEN>/deleteWebhook`.
 
 ### Archivos de deploy incluidos
 
 - `.env.example`
 - `server/.env.example`
-- `public/_redirects`
-- `vercel.json`
-- `render.yaml`
+- `vercel.json` (enrutado SPA del frontend)
+- `render.yaml` (antiguo despliegue en Render, ya no se usa)
 
 ## Sincronizacion de datos
 
@@ -608,7 +542,7 @@ Esto ayuda a reflejar rapidamente los movimientos creados desde Telegram.
 
 - `Transaction.category` aun no referencia `Category` por id
 - no hay suite de tests automatizados todavia
-- Render free puede dormir el backend si no hay trafico
+- Neon Free suspende la base tras 5 minutos sin uso; la primera consulta despues tarda un poco mas
 - GitHub Pages solo serviria el frontend estatico; para la app completa necesitas tambien el backend
 - `server/dev.db` ya estaba trackeado en Git antes de esta puesta a punto; conviene sacarlo del historial o al menos dejar de versionarlo si no quieres subir datos locales
 

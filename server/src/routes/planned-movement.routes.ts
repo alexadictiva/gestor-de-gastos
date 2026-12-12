@@ -1,13 +1,13 @@
 import { Router } from 'express'
-import { prisma } from '../lib/prisma'
+import { prisma } from '../lib/prisma.js'
 import {
   normalizePaymentMethod,
   normalizeTransactionType,
-} from '../lib/transaction-fields'
+} from '../lib/transaction-fields.js'
 import {
   authMiddleware,
   type AuthRequest,
-} from '../middlewares/auth.middleware'
+} from '../middlewares/auth.middleware.js'
 
 const router = Router()
 const MONTH_PATTERN = /^\d{4}-\d{2}$/
